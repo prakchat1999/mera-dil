@@ -125,17 +125,20 @@
   .edition{position:absolute;left:0;right:0;top:18px;z-index:4;text-align:center;
     font-family:Georgia,"Times New Roman",serif;font-size:clamp(11px,2.2vw,20px);
     letter-spacing:.34em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);opacity:.96}
-  .logo{display:flex;align-items:center;justify-content:center;
-    gap:clamp(4px,1.1vw,14px);margin-top:4px}
-  .word{display:flex;flex-direction:column;align-items:flex-start;
+  .logo{position:relative;display:flex;align-items:center;justify-content:center;
+    margin-top:6px;padding:clamp(14px,3.6vw,38px) 0}
+  .word{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;
     font-family:"Arial Rounded MT Bold","Avenir Next","Helvetica Neue",Arial,sans-serif;
     font-weight:900;font-size:clamp(23px,6.6vw,70px);line-height:.84;color:#fff;
     letter-spacing:-.015em;text-transform:lowercase;
-    text-shadow:0 3px 0 rgba(26,7,17,.6), 0 0 26px rgba(255,120,60,.3)}
+    -webkit-text-stroke:clamp(3px,.75vw,7px) #1b0712;
+    paint-order:stroke fill;
+    text-shadow:0 4px 0 rgba(20,5,13,.75), 0 0 30px rgba(0,0,0,.6)}
   .word span{display:block}
-  .big{position:relative;display:inline-block;
+  .big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:0;
+    pointer-events:none;display:inline-block;
     font-family:"Arial Rounded MT Bold","Avenir Next","Helvetica Neue",Arial,sans-serif;
-    font-weight:900;font-size:clamp(78px,22vw,236px);line-height:.76;letter-spacing:-.045em}
+    font-weight:900;font-size:clamp(104px,30vw,330px);line-height:.76;letter-spacing:-.045em}
   .big .ink{position:absolute;left:0;top:0;right:0;z-index:-1;
     -webkit-text-stroke:clamp(7px,1.9vw,17px) #1b0712;color:#1b0712;
     filter:drop-shadow(0 7px 0 rgba(0,0,0,.45))}
@@ -186,8 +189,8 @@
     .c4{grid-area:3/1/4/2} .c5{grid-area:3/2/4/3}
     .c6{grid-area:4/1/5/2} .c7{grid-area:4/2/5/3}
     .edition{top:14px;font-size:10px;letter-spacing:.26em}
-    .word{font-size:clamp(20px,7vw,34px)}
-    .big{font-size:clamp(70px,25vw,110px)}
+    .word{font-size:clamp(19px,6.4vw,32px);-webkit-text-stroke-width:3px}
+    .big{font-size:clamp(96px,34vw,150px)}
     .kicker{font-size:8px;letter-spacing:4px}
     #coverInner{padding:24px 12px 30px}
     #coverInner .sub{letter-spacing:3px;max-width:250px;font-size:11px}
@@ -354,10 +357,11 @@ const CONFIG = {
              quote:"“Papa, I was winning.”" },
       pass:"PUNCHOO RESCUED" },
 
-    { id:"dates", type:"collect", name:"HOW WE MET",
+    { id:"dates", type:"collect", name:"HOW WE MET", ordered:true,
       keys:["hinge1","hinge2","columbus","paesano","bryant","highline"],
-      brief:"Six pieces of how this started are sitting out in the open across the city: two on Hinge, one at a traffic circle, one in Little Italy, one in Bryant Park, one on an old train track.\n\nGo and take all of them back.",
-      pass:"HOW WE MET · RECOVERED" },
+      brief:"We are doing this one properly — in order, the way it actually happened.\n\nSix stops, starting at 2:45 in the morning on Hinge and ending on an old train track on the west side. One at a time. The arrow will take you to the next one.\n\nNo skipping ahead. Tch tch.",
+      hint:"IN ORDER · SIX STOPS",
+      pass:"HOW WE MET · IN ORDER" },
 
     { id:"words", type:"collect", name:"THE FIELD GUIDE TO US",
       keys:["napkin","chaat","nac","notliking","hp","myplant","thenap"],
@@ -754,7 +758,9 @@ function startMission(i){
     for(const k of M.keys){
       const m = CONFIG.memories.find(q => q.key === k);
       const p = memSpots[k];
-      if(m && p) objs.push({kind:'memory', x:p[0], y:p[1], got:false, t:objs.length*0.6, mem:m});
+      if(m && p) objs.push({kind:'memory', x:p[0], y:p[1], got:false, t:objs.length*0.6,
+                            mem:m, seq:objs.length, chain:!!M.ordered,
+                            locked:!!M.ordered && objs.length > 0});
     }
   }
   if(M.type === 'hunt'){
@@ -793,6 +799,7 @@ function objectiveText(){
   }
   if(M.type === 'collect'){
     const d = objs.filter(o => o.got).length;
+    if(M.ordered) return [Math.min(d + 1, objs.length) + '/' + objs.length, 'STOP'];
     return [d + '/' + objs.length, 'RECOVERED'];
   }
   if(M.type === 'hunt'){
@@ -1245,9 +1252,11 @@ function stepObjectives(dt){
       continue;
     }
     if(o.locked){
-      if(bulliesLeft === 0){ o.locked = false; toast('PUNCHOO IS FREE — GRAB HIM'); }
-      else if(Math.hypot(o.x-car.x, o.y-car.y) < 90) lockHint(bulliesLeft);
-      continue;
+      if(o.kind === 'punchoo'){
+        if(bulliesLeft === 0){ o.locked = false; toast('PUNCHOO IS FREE — GRAB HIM'); }
+        else if(Math.hypot(o.x-car.x, o.y-car.y) < 90) lockHint(bulliesLeft);
+      }
+      continue;                      // chained memories wait their turn
     }
 
     let near = Math.hypot(o.x-car.x, o.y-car.y) < (o.kind === 'memory' ? 34 : 44);
@@ -1258,6 +1267,11 @@ function stepObjectives(dt){
     if(o.kind === 'memory'){
       o.got = true; memGot++; chime(); burst(o.x, o.y); drawPlants();
       running = false;
+      if(o.chain){                                   // open the next stop in the story
+        const next = objs.filter(q => q.chain && !q.got && q.locked)
+                         .sort((a,b) => a.seq - b.seq)[0];
+        if(next) next.locked = false;
+      }
       const done = objs.every(q => q.got);
       queued = done ? 'passed' : null;
       showCard({cls:'', top:(objs.filter(q=>q.got).length) + ' OF ' + objs.length + ' RECOVERED',
@@ -1592,6 +1606,7 @@ function draw(){
   // objectives
   for(const o of objs){
     if(o.got || o.hidden) continue;
+    if(o.kind === 'memory' && o.locked) continue;
     const pu = 1 + Math.sin(o.t)*0.1, ring = (o.t*0.38) % 1;
     if(o.kind !== 'drop' && o.kind !== 'bully'){
       ctx.strokeStyle = 'rgba(255,62,138,' + (0.48*(1-ring)) + ')'; ctx.lineWidth = 3;
@@ -1718,7 +1733,7 @@ function drawMini(){
   mmx.restore();
 
   for(const o of objs){
-    if(o.got) continue;
+    if(o.got || (o.kind === 'memory' && o.locked)) continue;
     const col = o.kind === 'runner' ? '#ff6ea6'
               : o.kind === 'bully' ? '#ffffff'
               : (o.kind === 'vault' || o.kind === 'drop') ? '#ff3e8a'
