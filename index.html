@@ -464,7 +464,7 @@ const CONFIG = {
 
   // Drop your own audio file next to this HTML and put its name here
   // (e.g. "theme.mp3") and the game plays it instead of the built-in synth.
-  musicFile: "",
+  musicFile: "theme.mp3",
   musicVolume: 0.55,
   // where the song starts, in seconds — skips the intro and drops in just
   // before the guitar. The loop returns here too, so the intro never replays.
@@ -976,9 +976,18 @@ function startMusic(){
     musicEl.volume = CONFIG.musicVolume;
     if(musicStarted){ musicEl.play().catch(() => {}); return; }   // unmuting resumes in place
     musicStarted = true;
-    const go = () => { seekStart(); musicEl.play().catch(() => {}); };
-    if(musicEl.readyState >= 1) go();
-    else musicEl.addEventListener('loadedmetadata', go, {once:true});
+    const want = CONFIG.musicStart || 0;
+    const go = () => {
+      seekStart();
+      musicEl.play().catch(() => {});
+      // a streamed file can ignore the first seek until data is buffered.
+      // Try once more, then leave it alone rather than restart in a loop.
+      setTimeout(() => {
+        if(musicEl && want && musicEl.currentTime < want - 2 && musicEl.readyState >= 2) seekStart();
+      }, 1200);
+    };
+    if(musicEl.readyState >= 2) go();
+    else musicEl.addEventListener('canplay', go, {once:true});
     return;
   }
   musicGain.gain.setTargetAtTime(1, AC.currentTime, .6);
